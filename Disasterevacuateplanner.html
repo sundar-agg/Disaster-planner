@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>River Crossing Problem</title>
+
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #f4f7fb;
+    margin: 0;
+}
+
+header {
+    background: #2c3e50;
+    color: white;
+    padding: 15px;
+    text-align: center;
+}
+
+.container {
+    padding: 20px;
+    max-width: 1100px;
+    margin: auto;
+}
+
+.section {
+    background: white;
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+}
+
+.main {
+    display: flex;
+    justify-content: space-around;
+    flex-wrap: wrap;
+}
+
+.card {
+    width: 220px;
+    background: #fff;
+    padding: 15px;
+    border-radius: 12px;
+    text-align: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+
+.boat {
+    background: #3498db;
+    color: white;
+    padding: 10px;
+    border-radius: 10px;
+    margin-top: 10px;
+}
+
+button {
+    margin: 5px;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    background: #2ecc71;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover { background: #27ae60; }
+
+.controls {
+    margin-top: 10px;
+}
+
+.log {
+    height: 140px;
+    overflow-y: auto;
+    background: #fff;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid #ddd;
+}
+
+.highlight {
+    color: #e74c3c;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🚤 River Crossing Problem: Civilians & Criminals</h1>
+</header>
+
+<div class="container">
+
+<!-- DESCRIPTION -->
+<div class="section">
+<h2>📖 Problem Description</h2>
+<p>
+A rescue team must transport <b>3 civilians</b> and <b>3 criminals</b> across a river.
+The boat can carry <b>maximum 2 people</b> at a time.
+</p>
+</div>
+
+<!-- RULES -->
+<div class="section">
+<h2>📜 Rules</h2>
+<ul>
+<li>The boat can carry only 1 or 2 people.</li>
+<li>The boat cannot move empty.</li>
+<li class="highlight">Criminals must NEVER outnumber civilians on either side.</li>
+<li>If civilians are 0 on a side, criminals can stay freely.</li>
+</ul>
+</div>
+
+<!-- OBJECTIVE -->
+<div class="section">
+<h2>🎯 Objective</h2>
+<p>
+Move everyone safely from the <b>left bank</b> to the <b>right bank</b>
+without breaking any rules.
+</p>
+</div>
+
+<!-- STRATEGY -->
+<div class="section">
+<h2>🧠 AI Strategy Used</h2>
+<p>
+This system uses <b>State Space Representation</b> and 
+<b>Breadth-First Search (BFS)</b> to suggest optimal moves.
+Each state is represented as:
+</p>
+<p><i>(Left Civilians, Left Criminals, Right Civilians, Right Criminals, Boat Position)</i></p>
+</div>
+
+<!-- GAME UI -->
+<div class="section">
+<div class="main">
+
+<div class="card">
+<h3>Left Bank</h3>
+<p id="left"></p>
+</div>
+
+<div class="card">
+<h3>Boat</h3>
+<div class="boat" id="boat"></div>
+
+<div class="controls">
+<button onclick="move(1,0)">1 Civilian</button>
+<button onclick="move(2,0)">2 Civilians</button><br>
+<button onclick="move(0,1)">1 Criminal</button>
+<button onclick="move(0,2)">2 Criminals</button><br>
+<button onclick="move(1,1)">1 Civilian + 1 Criminal</button>
+</div>
+</div>
+
+<div class="card">
+<h3>Right Bank</h3>
+<p id="right"></p>
+</div>
+
+</div>
+
+<br>
+<button onclick="suggestMove()">💡 Suggest Move</button>
+<button onclick="resetGame()">🔄 Reset</button>
+
+<h3>Status</h3>
+<p id="status"></p>
+
+<h3>Logs</h3>
+<div class="log" id="log"></div>
+</div>
+
+</div>
+
+<script>
+const TOTAL = 3;
+
+let state = {
+    leftC: 3, leftK: 3,
+    rightC: 0, rightK: 0,
+    boat: 'left',
+    steps: 0
+};
+
+function updateUI() {
+    document.getElementById("left").innerHTML =
+        `👨 ${state.leftC} Civilians<br>🚔 ${state.leftK} Criminals`;
+
+    document.getElementById("right").innerHTML =
+        `👨 ${state.rightC} Civilians<br>🚔 ${state.rightK} Criminals`;
+
+    document.getElementById("boat").innerText =
+        `Boat on ${state.boat.toUpperCase()}`;
+
+    document.getElementById("status").innerText =
+        `Steps: ${state.steps}`;
+}
+
+function log(msg) {
+    let box = document.getElementById("log");
+    box.innerHTML += msg + "<br>";
+    box.scrollTop = box.scrollHeight;
+}
+
+function isValid(s) {
+    if (s.leftC < 0 || s.leftK < 0 || s.rightC < 0 || s.rightK < 0)
+        return false;
+
+    if ((s.leftC > 0 && s.leftK > s.leftC) ||
+        (s.rightC > 0 && s.rightK > s.rightC))
+        return false;
+
+    return true;
+}
+
+function move(c, k) {
+    let next = JSON.parse(JSON.stringify(state));
+
+    if (state.boat === 'left') {
+        next.leftC -= c;
+        next.leftK -= k;
+        next.rightC += c;
+        next.rightK += k;
+        next.boat = 'right';
+    } else {
+        next.leftC += c;
+        next.leftK += k;
+        next.rightC -= c;
+        next.rightK -= k;
+        next.boat = 'left';
+    }
+
+    if (!isValid(next)) {
+        log("❌ Invalid move! Rule violated.");
+        return;
+    }
+
+    state = next;
+    state.steps++;
+    updateUI();
+    log(`✅ Move: ${c}C & ${k}K`);
+
+    if (state.rightC === TOTAL && state.rightK === TOTAL) {
+        log("🎉 Success! Everyone crossed safely.");
+    }
+}
+
+function suggestMove() {
+    let queue = [{...state, path: []}];
+    let visited = new Set();
+
+    while (queue.length) {
+        let curr = queue.shift();
+        let key = JSON.stringify(curr);
+
+        if (visited.has(key)) continue;
+        visited.add(key);
+
+        if (curr.rightC === TOTAL && curr.rightK === TOTAL) {
+            let next = curr.path[0];
+            if (next)
+                log(`💡 Suggested: ${next.c}C & ${next.k}K`);
+            return;
+        }
+
+        let moves = [
+            {c:1,k:0},{c:2,k:0},{c:0,k:1},{c:0,k:2},{c:1,k:1}
+        ];
+
+        for (let m of moves) {
+            let n = JSON.parse(JSON.stringify(curr));
+
+            if (curr.boat === 'left') {
+                n.leftC -= m.c;
+                n.leftK -= m.k;
+                n.rightC += m.c;
+                n.rightK += m.k;
+                n.boat = 'right';
+            } else {
+                n.leftC += m.c;
+                n.leftK += m.k;
+                n.rightC -= m.c;
+                n.rightK -= m.k;
+                n.boat = 'left';
+            }
+
+            if (isValid(n)) {
+                n.path = [...curr.path, m];
+                queue.push(n);
+            }
+        }
+    }
+
+    log("⚠️ No solution from current state.");
+}
+
+function resetGame() {
+    state = {
+        leftC: 3, leftK: 3,
+        rightC: 0, rightK: 0,
+        boat: 'left',
+        steps: 0
+    };
+    document.getElementById("log").innerHTML = "";
+    updateUI();
+}
+
+updateUI();
+</script>
+
+</body>
+</html>
